@@ -1,0 +1,10 @@
+# The apps' packages are pinned on purpose (see CONTRIBUTING.md), so only the actions are updated here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

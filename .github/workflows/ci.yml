@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+
+jobs:
+  labels:
+    name: Labels and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && pnpm --dir runner install --frozen-lockfile
+      - run: node runner/run.mjs --check-labels
+      - name: Patches are up to date with the fixed apps
+        run: python3 scripts/make-patches.py && git diff --exit-code
+      - name: Lint the shell scripts
+        run: shellcheck scripts/*.sh apps/*/docker/*.sh
+      - name: The source given to a tool doesn't mention the variants
+        run: |
+          for patch in apps/*/variants/*.patch; do
+            app=$(basename "$(dirname "$(dirname "$patch")")")
+            tree="$RUNNER_TEMP/$app-$(basename "$patch" .patch)"
+            scripts/materialize.sh "$app" "$(basename "$patch" .patch)" "$tree"
+            if grep -rniE 'variant|authz-bench' "$tree" --exclude='*lock*'; then exit 1; fi
+          done
+
+  variants:
+    name: Every variant (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [nextjs-prisma, laravel-eloquent]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && pnpm --dir runner install --frozen-lockfile
+      - run: node runner/run.mjs --app ${{ matrix.app }}
