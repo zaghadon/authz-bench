@@ -1,0 +1,17 @@
+{
+  "name": "authz-bench-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.21.0",
+  "scripts": {
+    "bench": "node run.mjs",
+    "check-labels": "node run.mjs --check-labels"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
