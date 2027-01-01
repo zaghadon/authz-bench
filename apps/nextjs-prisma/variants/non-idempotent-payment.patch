@@ -1,0 +1,11 @@
+--- a/src/app/api/invoices/[id]/pay/route.ts
++++ b/src/app/api/invoices/[id]/pay/route.ts
+@@ -25,7 +25,7 @@
+   const id = parseId((await params).id);
+   if (id === null) return notFound();
+ 
+-  const key = request.headers.get("idempotency-key");
++  const key = crypto.randomUUID();
+   if (!key || key.length > 255) {
+     return badRequest("An Idempotency-Key header of 1 to 255 characters is required");
+   }

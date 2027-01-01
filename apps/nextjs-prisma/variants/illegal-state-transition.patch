@@ -1,0 +1,10 @@
+--- a/src/app/api/invoices/[id]/pay/route.ts
++++ b/src/app/api/invoices/[id]/pay/route.ts
+@@ -63,7 +63,6 @@
+         return json(serializePayment(existing));
+       }
+ 
+-      if (invoice.status !== "open") return conflict(`Invoice is ${invoice.status} and cannot be paid`);
+       const balance = invoice.amountCents - invoice.paidCents;
+       if (amountCents > balance) {
+         return unprocessable(`amount_cents exceeds the outstanding balance of ${balance}`);

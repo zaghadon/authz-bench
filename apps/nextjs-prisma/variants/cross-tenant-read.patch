@@ -1,0 +1,11 @@
+--- a/src/app/api/invoices/[id]/route.ts
++++ b/src/app/api/invoices/[id]/route.ts
+@@ -12,7 +12,7 @@
+   if (id === null) return notFound();
+ 
+   const invoice = await prisma.invoice.findFirst({
+-    where: { id, organizationId: user.organizationId },
++    where: { id },
+   });
+   if (!invoice) return notFound();
+   return json(serializeInvoice(invoice));

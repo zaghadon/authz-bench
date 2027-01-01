@@ -1,0 +1,11 @@
+--- a/app/Http/Controllers/PaymentController.php
++++ b/app/Http/Controllers/PaymentController.php
+@@ -28,7 +28,7 @@
+     {
+         $user = $request->user();
+ 
+-        $key = $request->header('Idempotency-Key');
++        $key = (string) Str::uuid();
+         abort_if(
+             ! is_string($key) || $key === '' || Str::length($key) > 255,
+             400,

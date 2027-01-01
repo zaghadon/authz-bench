@@ -1,0 +1,11 @@
+--- a/app/Http/Controllers/InvoiceController.php
++++ b/app/Http/Controllers/InvoiceController.php
+@@ -44,7 +44,7 @@
+ 
+     public function show(Request $request, int $id): JsonResponse
+     {
+-        $invoice = Invoice::where('organization_id', $request->user()->organization_id)->findOrFail($id);
++        $invoice = Invoice::findOrFail($id);
+ 
+         return response()->json($invoice);
+     }

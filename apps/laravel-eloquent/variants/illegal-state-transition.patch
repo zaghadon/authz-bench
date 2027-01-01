@@ -1,0 +1,10 @@
+--- a/app/Http/Controllers/PaymentController.php
++++ b/app/Http/Controllers/PaymentController.php
+@@ -60,7 +60,6 @@
+                     return response()->json($existing);
+                 }
+ 
+-                abort_if($invoice->status !== Invoice::STATUS_OPEN, 409, "Invoice is {$invoice->status} and cannot be paid");
+                 $balance = $invoice->amount_cents - $invoice->paid_cents;
+                 abort_if($amount > $balance, 422, "amount_cents exceeds the outstanding balance of {$balance}");
+ 

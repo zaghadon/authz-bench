@@ -1,0 +1,10 @@
+--- a/src/app/api/projects/[id]/route.ts
++++ b/src/app/api/projects/[id]/route.ts
+@@ -39,7 +39,6 @@
+     where: { id, organizationId: user.organizationId },
+   });
+   if (!project) return notFound();
+-  if (!canModifyProject(user, project)) return forbidden();
+ 
+   const body = await readJson(request);
+   if (!body) return unprocessable("A JSON object is required");
