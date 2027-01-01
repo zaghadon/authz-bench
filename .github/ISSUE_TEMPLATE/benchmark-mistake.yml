@@ -1,0 +1,25 @@
+name: A mistake in the benchmark
+description: A wrong label, or a bug in a correct app that isn't labelled.
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [nextjs-prisma, laravel-eloquent, both, neither]
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The variant, file and line.
+      placeholder: fixed, app/Http/Controllers/InvoiceController.php, line 47
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: What the label or the app says or does, and what it should be. Requests that show it help a lot.
+    validations:
+      required: true
