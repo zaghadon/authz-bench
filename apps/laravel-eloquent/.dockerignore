@@ -1,0 +1,5 @@
+vendor
+.env
+docker-compose.yml
+bootstrap/cache/*.php
+storage/logs/*.log

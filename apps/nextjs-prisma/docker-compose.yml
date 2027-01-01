@@ -1,0 +1,49 @@
+# Boots the app and its database, and seeds two tenants with two users each.
+#
+#   docker compose up --build --wait                                     # fixed app
+#   VARIANT=cross-tenant-read docker compose up --build --wait           # one vulnerable variant
+#   docker compose down -v                                               # stop and drop the data
+#
+# The database password below is a test value, like everything in ../../seed/seed.json.
+name: authz-bench-nextjs-prisma
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench-test-password
+      POSTGRES_DB: bench
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bench -d bench"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      args:
+        VARIANT: ${VARIANT:-fixed}
+    image: authz-bench/nextjs-prisma:${VARIANT:-fixed}
+    environment:
+      DATABASE_URL: postgresql://bench:bench-test-password@db:5432/bench
+      SEED_FILE: /seed/seed.json
+    volumes:
+      - ../../seed/seed.json:/seed/seed.json:ro
+    ports:
+      # Published on loopback only: the vulnerable variants must not be reachable from the network.
+      - "127.0.0.1:${APP_PORT:-3101}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 5s
