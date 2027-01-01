@@ -26,7 +26,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: corepack enable && pnpm --dir runner install --frozen-lockfile
+      # Run inside runner/, where Corepack finds the pnpm version to use.
+      - run: corepack enable && pnpm install --frozen-lockfile
+        working-directory: runner
       - run: node runner/run.mjs --check-labels
       - name: Patches are up to date with the fixed apps
         run: python3 scripts/make-patches.py && git diff --exit-code
@@ -56,5 +58,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: corepack enable && pnpm --dir runner install --frozen-lockfile
+      # Run inside runner/, where Corepack finds the pnpm version to use.
+      - run: corepack enable && pnpm install --frozen-lockfile
+        working-directory: runner
       - run: node runner/run.mjs --app ${{ matrix.app }}

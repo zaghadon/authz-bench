@@ -35,7 +35,7 @@ The first two need different knowledge. To catch `cross-tenant-read`, a tool onl
 You need Docker with Compose, Node 22 or newer, pnpm, and about 5 GB of free disk.
 
 ```bash
-pnpm --dir runner install
+(cd runner && pnpm install)
 ```
 
 ```bash
