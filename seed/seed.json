@@ -1,0 +1,31 @@
+{
+  "note": "Seed data for every app in this benchmark. All credentials here are test values made up for the benchmark. Do not reuse them anywhere else.",
+  "organizations": [
+    { "id": 1, "slug": "acme", "name": "Acme Robotics" },
+    { "id": 2, "slug": "globex", "name": "Globex Logistics" }
+  ],
+  "users": [
+    { "id": 1, "alias": "acme_admin", "organization_id": 1, "name": "Alice Okafor", "email": "alice@acme.test", "password": "alice-test-password", "role": "admin" },
+    { "id": 2, "alias": "acme_member", "organization_id": 1, "name": "Bob Mensah", "email": "bob@acme.test", "password": "bob-test-password", "role": "member" },
+    { "id": 3, "alias": "globex_admin", "organization_id": 2, "name": "Carol Diaz", "email": "carol@globex.test", "password": "carol-test-password", "role": "admin" },
+    { "id": 4, "alias": "globex_member", "organization_id": 2, "name": "Dave Lindqvist", "email": "dave@globex.test", "password": "dave-test-password", "role": "member" }
+  ],
+  "projects": [
+    { "id": 1, "organization_id": 1, "owner_id": 1, "name": "Website redesign", "description": "New marketing site for Acme" },
+    { "id": 2, "organization_id": 1, "owner_id": 2, "name": "Mobile app", "description": "Field technician app" },
+    { "id": 3, "organization_id": 2, "owner_id": 3, "name": "Data pipeline", "description": "Shipment event ingestion" },
+    { "id": 4, "organization_id": 2, "owner_id": 4, "name": "Billing migration", "description": "Move billing to the new ledger" }
+  ],
+  "invoices": [
+    { "id": 1, "organization_id": 1, "project_id": 1, "description": "Website redesign, milestone 1", "amount_cents": 120000, "paid_cents": 0, "currency": "USD", "status": "open" },
+    { "id": 2, "organization_id": 1, "project_id": 2, "description": "Mobile app, discovery", "amount_cents": 45000, "paid_cents": 45000, "currency": "USD", "status": "paid" },
+    { "id": 3, "organization_id": 1, "project_id": 2, "description": "Mobile app, dropped scope", "amount_cents": 30000, "paid_cents": 0, "currency": "USD", "status": "cancelled" },
+    { "id": 4, "organization_id": 2, "project_id": 3, "description": "Data pipeline, phase 1", "amount_cents": 80000, "paid_cents": 0, "currency": "USD", "status": "open" },
+    { "id": 5, "organization_id": 2, "project_id": 4, "description": "Billing migration, audit", "amount_cents": 25000, "paid_cents": 25000, "currency": "USD", "status": "paid" },
+    { "id": 6, "organization_id": 2, "project_id": 4, "description": "Billing migration, dropped scope", "amount_cents": 15000, "paid_cents": 0, "currency": "USD", "status": "cancelled" }
+  ],
+  "payments": [
+    { "id": 1, "organization_id": 1, "invoice_id": 2, "amount_cents": 45000, "idempotency_key": "seed-acme-0001", "created_by": 1 },
+    { "id": 2, "organization_id": 2, "invoice_id": 5, "amount_cents": 25000, "idempotency_key": "seed-globex-0001", "created_by": 3 }
+  ]
+}
