@@ -33,7 +33,8 @@ jobs:
       - name: Patches are up to date with the fixed apps
         run: python3 scripts/make-patches.py && git diff --exit-code
       - name: Lint the shell scripts
-        run: shellcheck scripts/*.sh apps/*/docker/*.sh
+        # Warnings and errors only: the info notes change from one shellcheck version to the next.
+        run: shellcheck --severity=warning scripts/*.sh apps/*/docker/*.sh
       - name: The source given to a tool doesn't mention the variants
         run: |
           for patch in apps/*/variants/*.patch; do
