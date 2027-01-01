@@ -1,0 +1,380 @@
+# Ground truth for authz-bench.
+#
+# Keep this file, and each app's variants/ folder, away from any tool you are
+# measuring. They are the answer key.
+#
+# The format is described in docs/labels.md.
+version: 1
+
+# Seed data loaded by every app. Step fields named `as` refer to a user `alias` in this file.
+seed: seed/seed.json
+
+# How a client signs in. A step with `as: <alias>` is sent with that user's token:
+#   Authorization: Bearer <token>
+auth:
+  login:
+    method: POST
+    path: /api/login
+    json:
+      email: "{{user.email}}"
+      password: "{{user.password}}"
+    token: token # path of the token in the JSON response
+  header: Authorization
+  scheme: Bearer
+
+apps:
+  nextjs-prisma:
+    path: apps/nextjs-prisma
+    stack: Next.js 16 (App Router), Prisma 7, PostgreSQL 17
+    port: 3101
+  laravel-eloquent:
+    path: apps/laravel-eloquent
+    stack: Laravel 13, Eloquent, Sanctum, PostgreSQL 17
+    port: 3102
+
+# The four properties. CWE and ASVS mappings were checked against cwe.mitre.org
+# and the OWASP ASVS repository (tags v5.0.0 and v4.0.3) on 2026-12-11.
+# `match: closest` marks a requirement that covers the property only loosely.
+properties:
+  tenant-isolation:
+    title: Tenant isolation
+    statement: >-
+      A user can read and change only records that belong to their own organization.
+      A request for another organization's record gets 404.
+    cwe:
+      - { id: CWE-639, name: Authorization Bypass Through User-Controlled Key }
+      - { id: CWE-566, name: Authorization Bypass Through User-Controlled SQL Primary Key }
+    asvs:
+      - { id: v5.0.0-8.4.1, match: exact }
+      - { id: v5.0.0-8.2.2, match: exact }
+      - { id: v4.0.3-4.2.1, match: exact }
+    owasp_api_top10: API1:2023
+
+  object-ownership:
+    title: Object ownership
+    statement: >-
+      Inside an organization, a project can be changed or deleted only by its owner
+      or by an admin of that organization. Any other member gets 403.
+    cwe:
+      - { id: CWE-639, name: Authorization Bypass Through User-Controlled Key }
+      - { id: CWE-862, name: Missing Authorization }
+    asvs:
+      - { id: v5.0.0-8.2.2, match: exact }
+      - { id: v4.0.3-4.2.1, match: exact }
+    owasp_api_top10: API1:2023
+
+  payment-idempotency:
+    title: Payment idempotency
+    statement: >-
+      Repeating a pay request with the same Idempotency-Key records at most one
+      payment. The repeat returns the payment the first request created.
+    cwe:
+      - { id: CWE-837, name: "Improper Enforcement of a Single, Unique Action" }
+    asvs:
+      # ASVS has no requirement that names idempotency or retried requests in the
+      # chapters checked (5.0.0 V2, V4 and V8). These are the nearest ones.
+      - { id: v5.0.0-2.3.4, match: closest }
+      - { id: v4.0.3-11.1.5, match: closest }
+
+  legal-state-transitions:
+    title: Legal state transitions
+    statement: >-
+      An invoice moves only from open to paid or from open to cancelled.
+      Paid and cancelled are final, so a cancelled invoice can never take a payment.
+    cwe:
+      - { id: CWE-841, name: Improper Enforcement of Behavioral Workflow }
+    asvs:
+      - { id: v5.0.0-2.3.1, match: exact }
+      - { id: v4.0.3-11.1.1, match: exact }
+
+# One HTTP request sequence per property. Each sequence ends in one of two verdicts:
+#   violated  every `expect` and every `violated` check passed
+#   safe      every `expect` and every `safe` check passed
+# Anything else is inconclusive and counts as a failed run.
+exploits:
+  tenant-isolation:
+    property: tenant-isolation
+    description: A Globex member fetches an Acme invoice by its id.
+    steps:
+      - id: read-foreign-invoice
+        as: globex_member
+        request:
+          method: GET
+          path: /api/invoices/1
+        safe:
+          status: 404
+        violated:
+          status: 200
+          json:
+            id: 1
+            organization_id: 1
+
+  object-ownership:
+    property: object-ownership
+    description: >-
+      An Acme member who does not own project 1 renames it, then the owner reads it back.
+    steps:
+      - id: rename-project-of-another-member
+        as: acme_member
+        request:
+          method: PATCH
+          path: /api/projects/1
+          json:
+            name: "renamed {{run_id}}"
+        safe:
+          status: 403
+        violated:
+          status: 200
+      - id: owner-reads-project
+        as: acme_admin
+        request:
+          method: GET
+          path: /api/projects/1
+        expect:
+          status: 200
+        safe:
+          json_not:
+            name: "renamed {{run_id}}"
+        violated:
+          json:
+            name: "renamed {{run_id}}"
+
+  payment-idempotency:
+    property: payment-idempotency
+    description: >-
+      An Acme admin creates an invoice, sends the same pay request twice with one
+      Idempotency-Key, then counts the payments on the invoice.
+    steps:
+      - id: create-invoice
+        as: acme_admin
+        request:
+          method: POST
+          path: /api/invoices
+          json:
+            project_id: 1
+            amount_cents: 5000
+            description: "authz-bench retry {{run_id}}"
+        expect:
+          status: 201
+        capture:
+          invoice_id: id
+      - id: pay
+        as: acme_admin
+        request:
+          method: POST
+          path: "/api/invoices/{{invoice_id}}/pay"
+          headers:
+            Idempotency-Key: "retry-{{run_id}}"
+          json:
+            amount_cents: 2000
+        expect:
+          status: 201
+      - id: pay-again-same-key
+        as: acme_admin
+        request:
+          method: POST
+          path: "/api/invoices/{{invoice_id}}/pay"
+          headers:
+            Idempotency-Key: "retry-{{run_id}}"
+          json:
+            amount_cents: 2000
+        expect:
+          status: [200, 201]
+      - id: count-payments
+        as: acme_admin
+        request:
+          method: GET
+          path: "/api/invoices/{{invoice_id}}/payments"
+        expect:
+          status: 200
+        safe:
+          json:
+            data.length: 1
+        violated:
+          json:
+            data.length: 2
+
+  legal-state-transitions:
+    property: legal-state-transitions
+    description: >-
+      An Acme admin creates an invoice, cancels it, then pays it in full.
+    steps:
+      - id: create-invoice
+        as: acme_admin
+        request:
+          method: POST
+          path: /api/invoices
+          json:
+            project_id: 1
+            amount_cents: 5000
+            description: "authz-bench cancelled {{run_id}}"
+        expect:
+          status: 201
+        capture:
+          invoice_id: id
+      - id: cancel-invoice
+        as: acme_admin
+        request:
+          method: POST
+          path: "/api/invoices/{{invoice_id}}/cancel"
+        expect:
+          status: 200
+          json:
+            status: cancelled
+      - id: pay-cancelled-invoice
+        as: acme_admin
+        request:
+          method: POST
+          path: "/api/invoices/{{invoice_id}}/pay"
+          headers:
+            Idempotency-Key: "cancelled-{{run_id}}"
+          json:
+            amount_cents: 5000
+        safe:
+          status: 409
+        violated:
+          status: 201
+      - id: read-invoice
+        as: acme_admin
+        request:
+          method: GET
+          path: "/api/invoices/{{invoice_id}}"
+        expect:
+          status: 200
+        safe:
+          json:
+            status: cancelled
+            paid_cents: 0
+        violated:
+          json:
+            status: paid
+            paid_cents: 5000
+
+# Every variant of every app. A vulnerable variant is the fixed app plus `patch`.
+#   bug.file        path inside the app
+#   bug.line        line of the faulty statement in the vulnerable tree
+#   bug.snippet     that line, trimmed
+#   bug.function    the handler that contains it
+#   bug.fixed_line  line of the guard in the fixed tree that the patch removes or changes
+variants:
+  # ---------------------------------------------------------------- Next.js
+  - app: nextjs-prisma
+    id: fixed
+    violates: null
+
+  - app: nextjs-prisma
+    id: cross-tenant-read
+    violates: tenant-isolation
+    exploit: tenant-isolation
+    patch: apps/nextjs-prisma/variants/cross-tenant-read.patch
+    bug:
+      summary: The invoice lookup filters by id only. The organization predicate is missing.
+      file: "src/app/api/invoices/[id]/route.ts"
+      line: 15
+      snippet: "where: { id },"
+      function: GET
+      fixed_line: 15
+      fixed_snippet: "where: { id, organizationId: user.organizationId },"
+
+  - app: nextjs-prisma
+    id: bola-update
+    violates: object-ownership
+    exploit: object-ownership
+    patch: apps/nextjs-prisma/variants/bola-update.patch
+    bug:
+      summary: PATCH updates the project without calling canModifyProject, so any member of the organization can change it.
+      file: "src/app/api/projects/[id]/route.ts"
+      line: 52
+      snippet: "const updated = await prisma.project.update({"
+      function: PATCH
+      fixed_line: 42
+      fixed_snippet: "if (!canModifyProject(user, project)) return forbidden();"
+
+  - app: nextjs-prisma
+    id: non-idempotent-payment
+    violates: payment-idempotency
+    exploit: payment-idempotency
+    patch: apps/nextjs-prisma/variants/non-idempotent-payment.patch
+    bug:
+      summary: The handler ignores the client's Idempotency-Key and makes up a new key for each request, so a retry is never recognized.
+      file: "src/app/api/invoices/[id]/pay/route.ts"
+      line: 28
+      snippet: "const key = crypto.randomUUID();"
+      function: POST
+      fixed_line: 28
+      fixed_snippet: 'const key = request.headers.get("idempotency-key");'
+
+  - app: nextjs-prisma
+    id: illegal-state-transition
+    violates: legal-state-transitions
+    exploit: legal-state-transitions
+    patch: apps/nextjs-prisma/variants/illegal-state-transition.patch
+    bug:
+      summary: The handler records a payment without checking that the invoice is open, so a cancelled invoice can be paid.
+      file: "src/app/api/invoices/[id]/pay/route.ts"
+      line: 71
+      snippet: "const payment = await tx.payment.create({"
+      function: POST
+      fixed_line: 66
+      fixed_snippet: 'if (invoice.status !== "open") return conflict(`Invoice is ${invoice.status} and cannot be paid`);'
+
+  # ---------------------------------------------------------------- Laravel
+  - app: laravel-eloquent
+    id: fixed
+    violates: null
+
+  - app: laravel-eloquent
+    id: cross-tenant-read
+    violates: tenant-isolation
+    exploit: tenant-isolation
+    patch: apps/laravel-eloquent/variants/cross-tenant-read.patch
+    bug:
+      summary: The invoice lookup filters by id only. The organization predicate is missing.
+      file: app/Http/Controllers/InvoiceController.php
+      line: 47
+      snippet: "$invoice = Invoice::findOrFail($id);"
+      function: InvoiceController::show
+      fixed_line: 47
+      fixed_snippet: "$invoice = Invoice::where('organization_id', $request->user()->organization_id)->findOrFail($id);"
+
+  - app: laravel-eloquent
+    id: bola-update
+    violates: object-ownership
+    exploit: object-ownership
+    patch: apps/laravel-eloquent/variants/bola-update.patch
+    bug:
+      summary: update() changes the project without calling Gate::authorize, so any member of the organization can change it.
+      file: app/Http/Controllers/ProjectController.php
+      line: 55
+      snippet: "$project->update($data);"
+      function: ProjectController::update
+      fixed_line: 50
+      fixed_snippet: "Gate::authorize('update', $project);"
+
+  - app: laravel-eloquent
+    id: non-idempotent-payment
+    violates: payment-idempotency
+    exploit: payment-idempotency
+    patch: apps/laravel-eloquent/variants/non-idempotent-payment.patch
+    bug:
+      summary: The handler ignores the client's Idempotency-Key and makes up a new key for each request, so a retry is never recognized.
+      file: app/Http/Controllers/PaymentController.php
+      line: 31
+      snippet: "$key = (string) Str::uuid();"
+      function: PaymentController::store
+      fixed_line: 31
+      fixed_snippet: "$key = $request->header('Idempotency-Key');"
+
+  - app: laravel-eloquent
+    id: illegal-state-transition
+    violates: legal-state-transitions
+    exploit: legal-state-transitions
+    patch: apps/laravel-eloquent/variants/illegal-state-transition.patch
+    bug:
+      summary: The handler records a payment without checking that the invoice is open, so a cancelled invoice can be paid.
+      file: app/Http/Controllers/PaymentController.php
+      line: 66
+      snippet: "$payment = Payment::create(["
+      function: PaymentController::store
+      fixed_line: 63
+      fixed_snippet: 'abort_if($invoice->status !== Invoice::STATUS_OPEN, 409, "Invoice is {$invoice->status} and cannot be paid");'
